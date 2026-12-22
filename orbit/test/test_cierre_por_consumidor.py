@@ -16,6 +16,7 @@ handler -> card -> consumidor -> OrbitCmdResult -> router.
 import json
 import threading
 from collections import deque
+from types import SimpleNamespace
 
 import pytest
 
@@ -123,6 +124,37 @@ def test_el_veredicto_se_consume_una_sola_vez():
   n = len(pub)
   r._cerrar_con_resultado(veredicto)
   assert len(pub) == n, "el mismo veredicto cerro dos veces"
+
+
+def _con_disco(r, **valores):
+  r._params_res = SimpleNamespace(get=valores.get, get_bool=lambda k: False,
+                                  remove=lambda k: valores.pop(k, None))
+  return valores
+
+
+def test_un_veredicto_anterior_a_la_orden_no_la_cierra():
+  """Con nada pendiente el router no lee el disco, asi que un veredicto tardio se queda ahi. Va
+  sin id y casa por verbo: cerraria la orden siguiente antes de que su consumidor la decida."""
+  r, pub, ejec = _router()
+  _con_disco(r, OrbitCmdResult='{"verb": "lane_change", "phase": "applied", "reason": "OK"}')
+  r.handle_payload(TOPIC, _sobre())
+  r.drenar()
+  _router_lee(r)
+  assert len(ejec) == 1
+  assert _fases(pub)[-1] == Phase.EXECUTING
+
+
+def test_entregar_otra_orden_no_tira_el_veredicto_de_la_pendiente():
+  r, pub, _ = _router()
+  disco = _con_disco(r)
+  r.register_handler("cruise_button", lambda cmd: None)
+  r.handle_payload(TOPIC, _sobre())
+  r.drenar()
+  disco["OrbitCmdResult"] = '{"verb": "lane_change", "phase": "applied", "reason": "OK"}'
+  r.handle_payload(TOPIC, _sobre("cruise_button", args={"button": "cancel"}).replace('"seq": 1', '"seq": 2'))
+  r.drenar()
+  _router_lee(r)
+  assert ("test-lane_change", Phase.APPLIED) in [(p["id"], p["phase"]) for _, p, _, _ in pub]
 
 
 def test_disarm_all_no_espera_a_nadie():

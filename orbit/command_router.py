@@ -1160,6 +1160,14 @@ class CommandRouter:
       self._sustituir_pendientes(cmd)
     else:
       self._ack(cmd.cmd_id, Phase.EXECUTING, verb=cmd.verb)
+    cierra_consumidor = bool(getattr(spec, "cierra_consumidor", False))
+    if cierra_consumidor:
+      with self._lock:
+        hay = bool(self._pendientes)
+      if not hay:
+        # Con nada pendiente nadie lee OrbitCmdResult: lo que haya llego tarde, para una orden ya
+        # cerrada. Si va sin id casaria por verbo con esta antes de que su consumidor la decida.
+        self._consumir_resultado()
     try:
       cierre = handler(cmd)
     except Exception as e:
@@ -1181,7 +1189,6 @@ class CommandRouter:
       self._desarmar_por_remoto_off(cmd)
       return
 
-    cierra_consumidor = bool(getattr(spec, "cierra_consumidor", False))
     if en_pantalla and cierre is not None:
       # El handler cerro al momento (p. ej. volver a COMMA, que BAJA autoridad).
       fase, motivo, detalle = cierre
