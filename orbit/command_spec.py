@@ -425,8 +425,12 @@ COMMANDS: MappingProxyType = MappingProxyType({spec.verb: spec for spec in (
     args_schema=_args(button=ArgSpec(tipo=str, opciones=("cancel",))),
     ttl_ms=2_000,
     handler_name="handle_cruise_button",
-    descripcion=("Cancelar crucero. Es el boton de panico: BAJA autoridad (desengancha) en vez de "
-                 + "aumentarla, y esta implementado en las 12 marcas, a diferencia de una frenada remota."),
+    descripcion=("Cancelar crucero. Es el boton de panico: BAJA autoridad en vez de aumentarla. Hace lo mismo "
+                 + "que cancelar en el volante; con MADS la direccion sigue."),
+    # El handler solo deja OrbitCruiseCancel en disco; quien suelta es selfdrived, y su
+    # veredicto (sin id, como el de cruise_delta) cierra el ACK. Con el longitudinal de
+    # openpilot el `applied` de antes salia siempre y el coche no soltaba nunca.
+    cierra_consumidor=True,
   ),
   CommandSpec(
     verb="follow_distance",

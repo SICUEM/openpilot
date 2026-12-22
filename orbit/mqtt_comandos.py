@@ -452,14 +452,14 @@ class MQTTComandos:
 
     Es el UNICO boton grande que el diseno deja como accion de panico, y no por
     comodidad: cancelar BAJA autoridad (desengancha) mientras que una frenada remota la
-    aumenta, y esta implementado en las 12 marcas. Una frenada pedida desde el movil llega
-    con segundos de latencia a una situacion que el conductor ya ha visto.
+    aumenta. Una frenada pedida desde el movil llega con segundos de latencia a una
+    situacion que el conductor ya ha visto.
 
     El esquema del verbo solo acepta 'cancel'; 'resume' y 'set' no estan declarados.
     """
     if str(cmd.args.get("button", "")).strip() != "cancel":
       raise ValueError("cruise_button solo implementa 'cancel'")
-    # block=True: controlsd lo consume y lo limpia; con la escritura en vuelo podria
+    # block=True: selfdrived lo consume y lo limpia; con la escritura en vuelo podria
     # limpiarlo antes de que llegue a disco y perderse la cancelacion.
     self.params.put_bool("OrbitCruiseCancel", True, True)
 

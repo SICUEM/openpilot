@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+import json
 import os
 import time
 import threading
@@ -50,6 +51,10 @@ MonitoringPolicy = log.DriverMonitoringState.MonitoringPolicy
 TurnDirection = custom.ModelDataV2SP.TurnDirection
 
 IGNORED_SAFETY_MODES = (SafetyModel.silent, SafetyModel.noOutput)
+
+# [Orbit] Plazo para confirmar que «Cancelar crucero» ha soltado. Menor que el del router (TTL
+# 2 s + 2 s): un veredicto tardio va sin id y cerraria la orden siguiente.
+ORBIT_CANCELAR_PLAZO_S = 2.
 
 
 class SelfdriveD(CruiseHelper):
@@ -180,6 +185,12 @@ class SelfdriveD(CruiseHelper):
 
     CruiseHelper.__init__(self, self.CP)
 
+    # [Orbit] «Cancelar crucero» desde la app (verbo cruise_button). Ver _orbit_cancelar.
+    self.orbit_cancelar = False        # lo pone params_thread y lo quita update_events
+    self.orbit_cancelando = False      # solo en el ciclo en que se suelta
+    self.orbit_crucero_suelto = False  # ni openpilot ni el coche llevan la velocidad
+    self.orbit_cancelar_hasta = 0.
+
   def update_events(self, CS):
     """Compute onroadEvents from carState"""
 
@@ -217,6 +228,17 @@ class SelfdriveD(CruiseHelper):
     # Don't add any more events while in dashcam mode
     if self.CP.passive:
       return
+
+    # [Orbit] Cancelar desde la app es lo mismo que pulsar cancelar en el volante. Por evento y
+    # no con cruiseControl.cancel: ese mensaje es para el crucero de serie, y con el longitudinal
+    # de openpilot no hay ninguno que cancelar. Al soltar openpilot, controlsd ya cancela el de
+    # serie si lo hay. Con MADS la direccion sigue, y el texto dice que la velocidad ya no.
+    self.orbit_cancelando = self.orbit_cancelar
+    if self.orbit_cancelando:
+      self.orbit_cancelar = False
+      self.events.add(EventName.buttonCancel)
+      if self.mads.enabled_toggle:    # MADS solo lo pone si ve el boton del volante
+        self.events_sp.add(custom.OnroadEventSP.EventName.manualLongitudinalRequired)
 
     # Block resume if cruise never previously enabled
     resume_pressed = any(be.type in (ButtonType.accelCruise, ButtonType.resumeCruise) for be in CS.buttonEvents)
@@ -622,11 +644,32 @@ class SelfdriveD(CruiseHelper):
       self.enabled, self.active = self.state_machine.update(self.events)
     if not self.CP.notCar:
       self.mads.update(CS)
+    # [Orbit] MADS retira buttonCancel. Aqui se repone: el conductor no ha pulsado nada, asi que
+    # tiene que oirlo, y el evento tiene que quedar registrado.
+    if self.orbit_cancelando and not self.events.has(EventName.buttonCancel):
+      self.events.add(EventName.buttonCancel)
+    self.orbit_crucero_suelto = not self.enabled and not (self.CP.pcmCruise and CS.cruiseState.enabled)
     self.update_alerts(CS)
 
     self.publish_selfdriveState(CS)
 
     self.CS_prev = CS
+
+  def _orbit_cancelar(self):
+    """[Orbit] «Cancelar crucero» desde la app, en params_thread porque toca disco.
+
+    Pasa la orden a step(), que es quien suelta, y escribe el veredicto que cierra el ACK
+    (OrbitCmdResult) solo cuando ha soltado de verdad. Si no suelta dentro del plazo no
+    escribe nada y el router contesta NO_RESULT: nunca un `applied` que no ha ocurrido.
+    """
+    if self.params.get_bool("OrbitCruiseCancel"):
+      self.orbit_cancelar_hasta = time.monotonic() + ORBIT_CANCELAR_PLAZO_S
+      self.orbit_cancelar = True      # antes de remove(), que espera al disco
+      self.params.remove("OrbitCruiseCancel")
+      cloudlog.warning("[Orbit] cancelar crucero pedido desde la app")
+    elif self.orbit_crucero_suelto and time.monotonic() < self.orbit_cancelar_hasta and not self.params.get("OrbitCmdResult"):
+      self.orbit_cancelar_hasta = 0.
+      self.params.put("OrbitCmdResult", json.dumps({"verb": "cruise_button", "phase": "applied", "reason": "OK"}))
 
   def params_thread(self, evt):
     while not evt.is_set():
@@ -637,6 +680,7 @@ class SelfdriveD(CruiseHelper):
       self.personality = self.params.get("LongitudinalPersonality", return_default=True)
 
       self.mads.read_params()
+      self._orbit_cancelar()
       time.sleep(0.1)
 
   def run(self):

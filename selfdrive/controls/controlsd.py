@@ -69,10 +69,6 @@ JETSON_DEAD_ZONE_MAX = 0.5
 # velocidad ya NO se define aqui: vive en orbit/orbit_steering_pulse.py (PULSE_MAX_SPEED_MS,
 # 20 km/h) para que el consumidor y la tabla de verbos no puedan divergir. En HEAD no habia
 # NINGUN gate de velocidad para el pulso (verificado con git show): se anade, no se corrige.
-# [Orbit] Cuanto se sostiene la cancelacion remota de crucero. Un solo ciclo de 100 Hz no
-# llega a salir por CAN; medio segundo si, y sigue siendo un pulso.
-ORBIT_CRUISE_CANCEL_HOLD_S = 0.5
-
 ORBIT_STEERING_PULSE_CURVATURE = 0.008  # 1/m — offset objetivo, luego pasa por clip_curvature
 
 # [Orbit] DECELERACION ASISTIDA (verbo assisted_decel, seccion 6). Sustituye a `brutebreak`,
@@ -156,7 +152,6 @@ class Controls(ControlsExt):
     self._orbit_link = OrbitCommandLink(etiqueta="controlsd") if _ORBIT_MANDO else None
     self._orbit_auth = None          # instantanea del ciclo; None = sin autoridad
     self._orbit_now_mono = 0.0       # reloj MONOTONO del ciclo (el mismo marco que deadlineMono)
-    self._orbit_cancel_hasta_mono = 0.0   # sostener la cancelacion remota de crucero
     # Deceleracion asistida: valor ya aplicado (para la rampa de jerk) e inicio del hold.
     self._orbit_decel_applied = 0.0
     self._orbit_decel_start_mono = 0.0
@@ -802,28 +797,6 @@ class Controls(ControlsExt):
 
     CC.cruiseControl.override = CC.enabled and not CC.longActive and (self.CP.openpilotLongitudinalControl or not self.CP_SP.pcmCruiseSpeed)
     CC.cruiseControl.cancel = CS.cruiseState.enabled and (not CC.enabled or not self.CP.pcmCruise)
-
-    # [Orbit] BOTON DE PANICO REMOTO (verbo cruise_button {button:"cancel"}).
-    #
-    # Es el unico mando de la app que puede hacer esto, y se deja pasar precisamente
-    # porque BAJA autoridad: desengancha, igual que si el conductor pulsara cancelar en el
-    # volante. Por eso no exige ventana de actuador ni modo maniobra.
-    #
-    # Se SOSTIENE ~0.5 s: un solo ciclo a 100 Hz no basta para que el mensaje salga por
-    # CAN y el coche lo atienda. El plazo es MONOTONO (un salto del reloj de pared no
-    # puede alargar una cancelacion, ni acortarla). El param se limpia en cuanto se
-    # engancha, con escritura diferida: en el hot path no se toca el disco.
-    try:
-      if self._orbit_cancel_hasta_mono > self._orbit_now_mono:
-        CC.cruiseControl.cancel = True
-      elif self._param_get_cached("OrbitCruiseCancel", 0.2):
-        self._orbit_cancel_hasta_mono = self._orbit_now_mono + ORBIT_CRUISE_CANCEL_HOLD_S
-        self._defer_param_put("OrbitCruiseCancel", False, is_bool=True)
-        self._param_read_cache.pop("OrbitCruiseCancel", None)
-        CC.cruiseControl.cancel = True
-        self._orbit_log_motivo("cruise_button", "OK")
-    except Exception:
-      pass  # hot path: una cancelacion que falla no puede tumbar el control
     CC.cruiseControl.resume = CC.enabled and CS.cruiseState.standstill and not self.sm['longitudinalPlan'].shouldStop
 
     hudControl = CC.hudControl
