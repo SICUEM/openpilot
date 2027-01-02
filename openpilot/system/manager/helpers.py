@@ -1,0 +1,93 @@
+import errno
+import fcntl
+import os
+import sys
+import pathlib
+import shutil
+import signal
+import subprocess
+import tempfile
+import threading
+
+from openpilot.common.basedir import BASEDIR
+from openpilot.common.params import Params
+
+def unblock_stdout() -> None:
+  # get a non-blocking stdout
+  child_pid, child_pty = os.forkpty()
+  if child_pid != 0:  # parent
+
+    # child is in its own process group, manually pass kill signals
+    signal.signal(signal.SIGINT, lambda signum, frame: os.kill(child_pid, signal.SIGINT))
+    signal.signal(signal.SIGTERM, lambda signum, frame: os.kill(child_pid, signal.SIGTERM))
+
+    fcntl.fcntl(sys.stdout, fcntl.F_SETFL, fcntl.fcntl(sys.stdout, fcntl.F_GETFL) | os.O_NONBLOCK)
+
+    while True:
+      try:
+        dat = os.read(child_pty, 4096)
+      except OSError as e:
+        if e.errno == errno.EIO:
+          break
+        continue
+
+      if not dat:
+        break
+
+      try:
+        sys.stdout.write(dat.decode('utf8'))
+      except (OSError, UnicodeDecodeError):
+        pass
+
+    # os.wait() returns a tuple with the pid and a 16 bit value
+    # whose low byte is the signal number and whose high byte is the exit status
+    exit_status = os.wait()[1] >> 8
+    os._exit(exit_status)
+
+
+def restore_car_params_for_bench(params) -> bool:
+  """Modo banco (ForceOnroad): deja CarParams/CarParamsSP listos sin coche.
+
+  Sin CAN, card se queda esperando y nunca los escribe, y todo lo que hace
+  params.get("CarParams", block=True) (selfdrived, controlsd, modeld, plannerd, radard,
+  paramsd, lagd, torqued, calibrationd) se quedaria bloqueado. Se copian las copias
+  PERSISTENT de la ultima conduccion real; si no las hay (dispositivo que nunca ha
+  visto un coche) se usa el coche MOCK de opendbc, que arranca el stack en modo
+  dashcam con "Car Unrecognized". Devuelve True si hubo que recurrir al MOCK.
+  """
+  cp = params.get("CarParamsPersistent")
+  cp_sp = params.get("CarParamsSPPersistent")
+  fallback = cp is None
+  if fallback:
+    # import perezoso: opendbc es pesado y manager no lo necesita en el arranque normal
+    from opendbc.car.car_helpers import get_demo_car_params, interfaces
+    from opendbc.car.mock.values import CAR as MOCK
+    from openpilot.selfdrive.car.helpers import convert_to_capnp
+    CP = get_demo_car_params()
+    cp = CP.to_bytes()
+    cp_sp = convert_to_capnp(interfaces[MOCK.MOCK].get_non_essential_params_sp(CP, MOCK.MOCK)).to_bytes()
+  elif cp_sp is None:
+    # card escribe ambos a la vez; por si acaso, un CarParamsSP vacio es valido para los lectores
+    from openpilot.cereal import custom
+    cp_sp = custom.CarParamsSP.new_message().to_bytes()
+
+  params.put("CarParams", cp, block=True)
+  params.put("CarParamsSP", cp_sp, block=True)
+  return fallback
+
+
+def save_bootlog():
+  # copy current params
+  tmp = tempfile.mkdtemp()
+  params_dirname = pathlib.Path(Params().get_param_path()).name
+  params_dir = os.path.join(tmp, params_dirname)
+  shutil.copytree(Params().get_param_path(), params_dir, dirs_exist_ok=True)
+
+  def fn(tmpdir):
+    env = os.environ.copy()
+    env['PARAMS_COPY_PATH'] = tmpdir
+    subprocess.call("./bootlog", cwd=os.path.join(BASEDIR, "openpilot/system/loggerd"), env=env)
+    shutil.rmtree(tmpdir)
+  t = threading.Thread(target=fn, args=(tmp, ))
+  t.daemon = True
+  t.start()

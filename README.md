@@ -2,20 +2,20 @@
 
 <div align="center">
 
-<img src="selfdrive/assets/img_orbit_logo.png" alt="ORBIT" width="110"/>
+<img src="openpilot/selfdrive/assets/img_orbit_logo.png" alt="ORBIT" width="110"/>
 
 # ORBITPILOT
 
 ### Onboard firmware for ORBIT — Open Remote Bidirectional IoV Telemetry
 
-![sunnypilot fork](https://img.shields.io/badge/fork-sunnypilot%20%2F%20openpilot-FDB927)
+![sunnypilot fork](https://img.shields.io/badge/fork-sunnypilot%20%2F%20openpilot%201.0-FDB927)
 ![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)
-![Hardware](https://img.shields.io/badge/device-comma%203X-111111)
+![Hardware](https://img.shields.io/badge/device-comma%203%20%7C%203X%20%7C%204-111111)
 ![Python](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)
 ![MQTT](https://img.shields.io/badge/MQTT-Mosquitto-660066?logo=eclipsemosquitto&logoColor=white)
 ![Sim](https://img.shields.io/badge/sim-MetaDrive-22D3EE)
 
-**A fork of [sunnypilot](https://github.com/sunnyhaibin/sunnypilot) / [openpilot](https://github.com/commaai/openpilot) that turns a comma 3X or comma 4 into a connected node of the ORBIT platform.**<br/>
+**A fork of [sunnypilot](https://github.com/sunnyhaibin/sunnypilot) / [openpilot](https://github.com/commaai/openpilot) that turns a comma 3, 3X or 4 into a connected node of the ORBIT platform.**<br/>
 Live telemetry out, remote commands in, QR pairing to your account, and the ORBIT UI in the car — with driving always behind openpilot's own safety gates.
 
 **[Backend + app (ORBIT-IoV)](https://github.com/orbit-pilot/ORBIT-IoV)**
@@ -95,7 +95,7 @@ A full dark "ground-station" redesign of the driver UI — same sunnypilot funct
 
 ```mermaid
 flowchart LR
-    subgraph CAR["🚗 comma 3X · this firmware"]
+    subgraph CAR["🚗 comma device · this firmware"]
         CAN["CAN bus"] --> OP["openpilot / sunnypilot<br/>safety-critical control loop"]
         OP --> ORB["orbit/<br/>MQTT telemetry + commands"]
     end
@@ -145,8 +145,8 @@ Lost acks self-heal, codes can be regenerated from the dialog, and unlinking fro
 Test everything with MetaDrive before touching a real car.
 
 ```bash
-./tools/sim/launch_openpilot.sh          # openpilot side
-./tools/sim/run_bridge.py --render       # MetaDrive side, with on-screen HUD
+./openpilot/tools/sim/launch_openpilot.sh          # openpilot side
+./openpilot/tools/sim/run_bridge.py --render       # MetaDrive side, with on-screen HUD
 ```
 
 <details>
@@ -154,7 +154,7 @@ Test everything with MetaDrive before touching a real car.
 
 <br/>
 
-Hotkeys in the bridge terminal: `m` cycle map (loop / roundabout / intersections / highway / ramps) · `t` toggle traffic · `l`/`k` spawn lead / cut-in car · `o`/`p` obstacles · `c` clear. `./tools/sim/preview_map.py --map roundabout` previews geometry without openpilot.
+Hotkeys in the bridge terminal: `m` cycle map (loop / roundabout / intersections / highway / ramps) · `t` toggle traffic · `l`/`k` spawn lead / cut-in car · `o`/`p` obstacles · `c` clear. `./openpilot/tools/sim/preview_map.py --map roundabout` previews geometry without openpilot.
 
 </details>
 
@@ -207,13 +207,13 @@ ORBITPILOT/
 │   ├── canales.json                  # telemetry channel → topic map
 │   ├── config_broker.py              # broker config: template + /data/orbit_config_mqtt.json (survives OTA)
 │   └── config_mqtt.json              # factory template: broker host/port + backend port
-├── selfdrive/ui/
+├── openpilot/selfdrive/ui/
 │   ├── layouts/home.py               # ORBIT home (status cards, telemetry pulse, account pill)
 │   ├── widgets/orbit_enroll_dialog.py# QR pairing dialog (countdown, regenerate, success state)
 │   ├── widgets/orbit_server.py       # broker + backend health monitor
 │   └── sunnypilot/onroad/orbit_command_overlay.py  # on-road remote-command indicator
-├── tools/sim/                        # MetaDrive bridge + mod menu (maps, traffic, spawns)
-├── common/params_keys.h              # Orbit*/orbit_* param registrations
+├── openpilot/tools/sim/              # MetaDrive bridge + mod menu (maps, traffic, spawns)
+├── openpilot/common/params_keys.h    # Orbit*/orbit_* param registrations
 └── docs/superpowers/specs/           # design docs (enrollment, migration, jetson mode)
 ```
 
@@ -228,6 +228,7 @@ Everything else is upstream openpilot / sunnypilot.
 
 - **Working branch:** `orbit-master`.
 - **Pushing:** `origin` is SSH; always push with **`git push --no-verify`**. The tracked `.lfsconfig` points Git LFS at sunnypilot's upstream GitLab (read-only), so the LFS pre-push hook must be skipped. ORBIT images are plain git blobs via `.gitattributes`.
+- **openpilot 1.0 migration notes:** `orbit/docs/MIGRACION_OPENPILOT_1_0.md` (Spanish).
 - **Design docs:** `docs/superpowers/specs/` (QR enrollment, sicuem→orbit migration, comma↔Jetson mode).
 
 </details>
@@ -267,7 +268,7 @@ Backend + app live in **[ORBIT-IoV](https://github.com/orbit-pilot/ORBIT-IoV)**
 
 ## Acknowledgements & license
 
-Developed within the **SICUEM** research group at **Universidad Europea de Madrid**, on top of [openpilot](https://github.com/commaai/openpilot) and [sunnypilot](https://github.com/sunnyhaibin/sunnypilot). Released under the [MIT License](LICENSE); the original openpilot notice is reproduced below as required:
+Developed within the **SICUEM** research group at **Universidad Europea de Madrid**, on top of [openpilot](https://github.com/commaai/openpilot) and [sunnypilot](https://github.com/sunnyhaibin/sunnypilot). Released under the [MIT License](LICENSE.md); the original openpilot notice is reproduced below as required:
 
 > openpilot is released under the MIT license. Some parts of the software are released under other licenses as specified.
 >
@@ -277,4 +278,4 @@ Developed within the **SICUEM** research group at **Universidad Europea de Madri
 > YOU ARE RESPONSIBLE FOR COMPLYING WITH LOCAL LAWS AND REGULATIONS.
 > NO WARRANTY EXPRESSED OR IMPLIED.**
 
-For full license terms, see the [`LICENSE`](LICENSE) file.
+For full license terms, see the [`LICENSE.md`](LICENSE.md) file.

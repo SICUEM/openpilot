@@ -295,7 +295,7 @@ def test_sender_hilo_arranca_y_para():
 
 def test_cereal_real():
   """Los nombres de campo del struct y los sockets de verdad (prefijo aislado del conftest)."""
-  import cereal.messaging as messaging
+  import openpilot.cereal.messaging as messaging
   enviar, leer = pr._abrir_cereal()
   pm = messaging.PubMaster(["orbitPantalla"])
   sub = messaging.sub_sock("orbitPantallaCtl", conflate=False, timeout=1000)

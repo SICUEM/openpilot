@@ -4,7 +4,7 @@ Fijan tres cosas que no se pueden comprobar en el dispositivo cuando se queda
 en el logo: que el registro nunca rompe nada y no crece sin límite, que la fase
 AGNOS hace exactamente lo que hacía upstream (verify → reboot, si no → updater)
 pero contando en pantalla y con tope de intentos, y que la pantalla de
-emergencia arranca con solo pyray.
+emergencia arranca con solo raylib.
 """
 import os
 import subprocess
@@ -84,7 +84,7 @@ def test_agnos_other_slot_ready_swaps_and_reboots(tmp_path, fast):
   assert any("12.8" in m and "18.4" in m for m in msgs)  # la narración dice de qué versión a cuál
 
 
-def test_agnos_not_ready_runs_graphical_updater_when_pyray_exists(tmp_path, fast):
+def test_agnos_not_ready_runs_graphical_updater_when_it_can_run(tmp_path, fast):
   rec = Recorder(verify_rc=1, updater_rc=0)
   out = au.update("/x/agnos.py", "/x/agnos.json", "18.4", log=lambda m: None, feedback=ir.Feedback(enabled=False),
                   current="12.8", attempts_file=str(tmp_path / "a.json"), run=rec.run, do_reboot=rec.reboot,
@@ -94,8 +94,8 @@ def test_agnos_not_ready_runs_graphical_updater_when_pyray_exists(tmp_path, fast
   assert not any("--swap" in c for c in rec.calls)
 
 
-def test_agnos_without_pyray_flashes_headless_and_reboots(tmp_path, fast):
-  """Caso real del comma 3 con AGNOS 10.1: el updater grafico no puede ni importar pyray."""
+def test_agnos_too_old_for_updater_flashes_headless_and_reboots(tmp_path, fast):
+  """comma 3 con un AGNOS viejo: su glibc no puede ni arrancar el updater grafico."""
   class R(Recorder):
     def run(self, cmd, cwd, timeout, log, on_line=None, env=None):
       self.calls.append(cmd)
@@ -103,7 +103,7 @@ def test_agnos_without_pyray_flashes_headless_and_reboots(tmp_path, fast):
         return 1
       if "--swap" in cmd:
         return 0
-      raise AssertionError("no debe intentar el updater grafico sin pyray")
+      raise AssertionError("no debe intentar el updater grafico")
   rec = R(verify_rc=1)
   msgs = []
   out = au.update("/x/agnos.py", "/x/agnos.json", "12.8", log=msgs.append, feedback=ir.Feedback(enabled=False),
@@ -111,7 +111,13 @@ def test_agnos_without_pyray_flashes_headless_and_reboots(tmp_path, fast):
                   graphics_ok=lambda: False)
   assert out == "reboot" and rec.rebooted == 1
   assert rec.calls == [["/x/agnos.py", "--verify", "/x/agnos.json"], ["/x/agnos.py", "--swap", "/x/agnos.json"]]
-  assert any("pyray" in m for m in msgs)
+  assert any("demasiado antiguo" in m for m in msgs)
+
+
+@pytest.mark.parametrize("glibc, puede", [("glibc 2.31", False), ("glibc 2.35", False), ("glibc 2.38", True), ("glibc 2.39", True), (None, False)])
+def test_updater_available_depends_on_glibc(monkeypatch, glibc, puede):
+  monkeypatch.setattr(au.os, "confstr", lambda _: glibc)
+  assert au.updater_available() is puede
 
 
 def test_agnos_graphical_updater_failure_falls_back_to_headless(tmp_path, fast):
@@ -121,7 +127,7 @@ def test_agnos_graphical_updater_failure_falls_back_to_headless(tmp_path, fast):
       if "--verify" in cmd:
         return 1
       if cmd[0].endswith("/updater"):
-        return 1  # p. ej. ModuleNotFoundError dentro del zipapp
+        return 1  # p. ej. el ejecutable no arranca
       return 0  # --swap
   rec = R(verify_rc=1)
   out = au.update("/x/agnos.py", "/x/agnos.json", "12.8", log=lambda m: None, feedback=ir.Feedback(enabled=False),
@@ -186,8 +192,8 @@ def test_failsafe_build_lines_prioritises_and_truncates(tmp_path):
   assert any("vacio" in ln for ln in lines) and any("missing.log" in ln for ln in lines)
 
 
-def test_failsafe_screen_renders_one_frame_with_only_pyray(tmp_path):
-  pytest.importorskip("pyray")
+def test_failsafe_screen_renders_one_frame_with_only_raylib(tmp_path):
+  pytest.importorskip("raylib_nb")
   log = tmp_path / "boot.log"
   log.write_text("2026-09-03 12:00:00 arranque comma 3X\n2026-09-03 12:00:05 manager.py: terminado rc=1\n")
   script = os.path.join(os.path.dirname(boot_log.__file__), "failsafe_screen.py")
@@ -202,7 +208,7 @@ def test_failsafe_screen_renders_one_frame_with_only_pyray(tmp_path):
 
 def test_beacon_chunks_reassemble_to_the_original(tmp_path):
   from openpilot.orbit import boot_beacon as bb
-  sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(boot_log.__file__)), "tools", "orbit"))
+  sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(boot_log.__file__))), "tools", "orbit"))
   import boot_beacon_listen as bl
   text = "cabecera\n" + "\n".join(f"linea {i} " + "x" * 90 for i in range(60)) + "\n"
   parts = bb.chunks(7, text)
@@ -237,7 +243,7 @@ def test_agnos_flash_tool_imports_without_pyserial():
   """Caso real del comma 3X con AGNOS 19.6: el venv ya no trae pyserial y agnos.py moria al importar
   (casync -> common -> version -> swaglog -> system.hardware -> lpa -> serial), asi que el dispositivo
   no podia bajar a 18.4. La herramienta de flasheo no puede depender de la salud de imports del arbol."""
-  agnos_py = os.path.join(os.path.dirname(os.path.dirname(boot_log.__file__)), "system", "hardware", "tici", "agnos.py")
+  agnos_py = os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(boot_log.__file__))), "openpilot", "common", "hardware", "comma", "agnos.py")
   # Se ejecuta como SCRIPT (asi lo lanza launch_chffrplus.sh): no pasa por system/hardware/__init__.py.
   code = ("import runpy, sys; sys.modules['serial'] = None; sys.argv = ['agnos.py', '--help']; "
           f"runpy.run_path({agnos_py!r}, run_name='__main__')")

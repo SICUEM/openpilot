@@ -13,8 +13,9 @@ from types import SimpleNamespace
 
 import pytest
 
-from cereal import car, custom, log, messaging
+from openpilot.cereal import custom, log, messaging
 from opendbc.car import gen_empty_fingerprint
+from opendbc.car.structs import car
 from opendbc.car.hyundai.interface import CarInterface as Hyundai
 from opendbc.car.hyundai.values import CAR as HYUNDAI
 from opendbc.car.toyota.interface import CarInterface as Toyota
@@ -55,9 +56,9 @@ def _enganchado(coche, mads):
   s = SelfdriveD(CP, interfaz.get_params_sp(CP, *args))
   s.sm.data.update({
     "deviceState": _mensaje("deviceState", freeSpacePercent=80),
-    "liveCalibration": _mensaje("liveCalibration", calStatus=log.LiveCalibrationData.Status.calibrated),
-    "livePose": _mensaje("livePose", posenetOK=True, inputsOK=True),
-    "liveParameters": _mensaje("liveParameters", valid=True),
+    "extrinsicsCalibration": _mensaje("extrinsicsCalibration", calStatus=log.ExtrinsicsCalibration.Status.calibrated),
+    "deviceMotion": _mensaje("deviceMotion", posenetOK=True, inputsOK=True),
+    "vehicleParameters": _mensaje("vehicleParameters", valid=True),
   })
   s.sm.valid = s.sm.alive = s.sm.freq_ok = dict.fromkeys(s.sm.services, True)
 

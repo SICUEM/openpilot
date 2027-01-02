@@ -120,7 +120,7 @@ def tipo_dispositivo() -> str | None:
   cada tick. None = desconocido; quien lo use omite la clave en vez de inventarla.
   """
   try:
-    from openpilot.system.hardware import HARDWARE
+    from openpilot.common.hardware import HARDWARE
     return HARDWARE.get_device_type() or None
   except Exception:
     cloudlog.exception("[Orbit] no se pudo leer el tipo de dispositivo")

@@ -202,7 +202,7 @@ class OrbitCommandLink:
     if self._sm is not None or self._roto:
       return self._sm
     try:
-      import cereal.messaging as messaging
+      import openpilot.cereal.messaging as messaging
       self._sm = messaging.SubMaster([SERVICIO])
     except Exception:
       # Sin cereal no hay plano de estado y por tanto no hay mando remoto. Se marca

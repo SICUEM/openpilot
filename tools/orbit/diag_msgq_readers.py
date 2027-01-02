@@ -93,12 +93,12 @@ class Layout:
 def _service_list():
   """Importa cereal.services perezosamente; None si no esta disponible (el censo sigue funcionando)."""
   try:
-    from cereal.services import SERVICE_LIST
+    from openpilot.cereal.services import SERVICE_LIST
   except ImportError:
     # lanzado como script en el device (sys.path[0] = tools/orbit, sin PYTHONPATH): probar la raiz del repo
     sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
     try:
-      from cereal.services import SERVICE_LIST
+      from openpilot.cereal.services import SERVICE_LIST
     except Exception:
       return None
   return SERVICE_LIST

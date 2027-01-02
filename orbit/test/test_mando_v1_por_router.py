@@ -26,7 +26,7 @@ from openpilot.orbit.command_state import (PARAM_BENCH_ARMED, PARAM_BENCH_EXPIRY
                                            CommandStateStore)
 from openpilot.orbit import mqtt_comandos
 from openpilot.orbit.mqtt_comandos import MQTTComandos
-from openpilot.system.hardware import HARDWARE
+from openpilot.common.hardware import HARDWARE
 
 DONGLE = "0123456789abcdef"
 V1 = f"telemetry_config/{DONGLE}"

@@ -6,11 +6,10 @@
   url = https://github.com/sunnypilot/opendbc.git
 [submodule "msgq"]
   path = msgq_repo
-  # Fork de commaai/msgq con NUM_READERS 31 (ORBIT tiene 16 lectores de carState; el
-  # msgq original solo admite 15 y expulsa a todos al registrarse el 16). Ver
-  # tools/orbit/README_commissue_msgq.md
-  url = https://github.com/Dragoadri/msgq.git
-  branch = orbit
+  # ORBIT necesita NUM_READERS 31 (sunnypilot trae 25): con mas lectores que huecos, msgq los
+  # expulsa a todos y sale commIssue permanente. Ver tools/orbit/README_commissue_msgq.md.
+  # PENDIENTE: publicar ese cambio en nuestro fork sobre este commit y apuntar aqui a el.
+  url = https://github.com/sunnypilot/msgq.git
 [submodule "rednose_repo"]
   path = rednose_repo
   url = https://github.com/commaai/rednose.git
@@ -20,6 +19,8 @@
 [submodule "tinygrad"]
   path = tinygrad_repo
   url = https://github.com/sunnypilot/tinygrad.git
+  shallow = true
 [submodule "sunnypilot/neural_network_data"]
-  path = sunnypilot/neural_network_data
+	path = openpilot/sunnypilot/neural_network_data
   url = https://github.com/sunnypilot/neural-network-data.git
+

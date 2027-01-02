@@ -52,6 +52,8 @@ import time
 from dataclasses import dataclass, field
 from types import MappingProxyType
 
+from openpilot.orbit.compat_cereal import ruta_cereal
+
 # Version del contrato de namespace (la del sobre de mando, seccion 3.2).
 CONTRACT_VERSION = 2
 # Version del ESQUEMA de telemetria. Es independiente del namespace: el sobre puede
@@ -279,7 +281,7 @@ def _calc_ttc_s(fuentes) -> float | None:
   if rs is None:
     return None
   lead = _leer(rs, "leadOne")
-  if lead is None or not bool(_leer(lead, "status")):
+  if lead is None or not bool(_leer(lead, "present")):
     return None
   d = _num(_leer(lead, "dRel"))
   v = _num(_leer(lead, "vRel"))
@@ -829,7 +831,7 @@ def extraer(canal: Canal, fuentes: dict, perfil: str) -> dict:
       fuente = fuentes.get(campo.fuente)
       if fuente is None:
         continue    # fuente no viva: el campo se OMITE (no es lo mismo que null)
-      bruto = _leer(fuente, campo.origen)
+      bruto = _leer(fuente, ruta_cereal(campo.fuente, campo.origen))
       if bruto is None and campo.origen:
         continue
     valor = coacciona(campo, bruto)

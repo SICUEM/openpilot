@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Pantalla de emergencia del arranque: enseña el registro cuando todo lo demás ha muerto.
 
-launch_chffrplus.sh la lanza si manager.py termina. Depende SOLO de pyray: nada
+launch_chffrplus.sh la lanza si manager.py termina. Depende SOLO de raylib: nada
 de cereal, params, fuentes del repo ni del paquete openpilot, porque cualquiera
 de esas piezas puede ser precisamente lo que ha fallado. Usa la fuente por
 defecto de raylib y muestra las últimas líneas de los ficheros que se le pasan
@@ -50,13 +50,22 @@ def build_lines(paths: list[str], rows: int) -> list[str]:
   return out[:rows]
 
 
+def _raylib():
+  """raylib_nb es el de openpilot 1.0; pyray, el de un AGNOS anterior todavía sin actualizar."""
+  try:
+    import raylib_nb as rl
+  except ImportError:
+    import pyray as rl
+  return rl
+
+
 def main(argv: list[str]) -> int:
   once = "--once" in argv
   paths = [a for a in argv[1:] if a != "--once"]
   rows = (HEIGHT - 2 * MARGIN - 4 * LINE_H) // LINE_H
   lines = build_lines(paths, rows)
 
-  import pyray as rl  # import tardío: si ni esto existe, salimos con codigo != 0 y el shell sigue
+  rl = _raylib()  # import tardío: si ni esto existe, salimos con codigo != 0 y el shell sigue
   rl.set_trace_log_level(rl.TraceLogLevel.LOG_WARNING)
   rl.set_config_flags(rl.ConfigFlags.FLAG_MSAA_4X_HINT)
   rl.init_window(WIDTH, HEIGHT, "ORBIT failsafe")
@@ -86,6 +95,6 @@ def main(argv: list[str]) -> int:
 
 if __name__ == "__main__":
   if os.environ.get("ORBIT_FAILSAFE_HIDDEN") == "1":  # tests: ventana oculta
-    import pyray as _rl
+    _rl = _raylib()
     _rl.set_config_flags(_rl.ConfigFlags.FLAG_WINDOW_HIDDEN)
   sys.exit(main(sys.argv))

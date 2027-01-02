@@ -20,11 +20,11 @@ Aquí se hace lo mismo pero:
   * se cuentan los intentos por versión objetivo en /data y, pasados
     MAX_ATTEMPTS, se deja de reintentar y se sigue arrancando con el AGNOS
     actual, para que el fallo sea visible en vez de infinito;
-  * si el actualizador gráfico de comma (`updater`, un zipapp que necesita
-    `pyray`) no puede correr en el AGNOS actual, se flashea SIN interfaz con
-    `agnos.py --swap` y se reinicia. Caso real: un comma 3 con AGNOS 10.1 no
-    tiene pyray, el updater muere con ModuleNotFoundError, nada actualiza
-    AGNOS y el dispositivo se queda en el logo para siempre.
+  * si el actualizador gráfico de comma (`updater`) no puede correr en el AGNOS
+    actual, se flashea SIN interfaz con `agnos.py --swap` y se reinicia. Desde
+    openpilot 1.0 es un ejecutable autónomo que pide una glibc reciente
+    (GLIBC_UPDATER): en un comma 3 con AGNOS 12 o anterior ni arranca, nada
+    actualiza AGNOS y el dispositivo se quedaría en el logo para siempre.
 
 Uso:  agnos_update.py <agnos.py> <manifest.json> <version_requerida>
 
@@ -48,6 +48,7 @@ ATTEMPTS_FILE = "/data/orbit_agnos_attempts.json"
 MAX_ATTEMPTS = 3
 VERIFY_TIMEOUT_S = 900.0     # leer y hashear las particiones del otro slot
 UPDATER_TIMEOUT_S = 3600.0   # descarga (~1 GB) + flasheo
+GLIBC_UPDATER = (2, 38)      # la que exige el ejecutable `updater` de openpilot 1.0
 REBOOT_HOLD_S = 60.0         # tras pedir el reinicio, no dejar que el arranque siga
 
 
@@ -100,11 +101,11 @@ def bump_attempts(current: str, target: str, attempts_file: str | None = None) -
   return data["count"]
 
 
-def pyray_available() -> bool:
-  """¿Puede correr algo gráfico (updater, spinner) en el AGNOS actual?"""
+def updater_available() -> bool:
+  """¿Puede correr el updater gráfico en el AGNOS actual? Solo depende de su glibc."""
   try:
-    return subprocess.run(["python3", "-c", "import pyray"], timeout=60,
-                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0
+    version = (os.confstr("CS_GNU_LIBC_VERSION") or "").split()[-1]   # "glibc 2.39"
+    return tuple(int(n) for n in version.split(".")[:2]) >= GLIBC_UPDATER
   except Exception:
     return False
 
@@ -121,7 +122,7 @@ def reboot(log) -> None:
 
 def update(agnos_py: str, manifest: str, target: str, log, feedback,
            current: str | None = None, attempts_file: str | None = None,
-           run=install_repair.run_logged, do_reboot=reboot, graphics_ok=pyray_available) -> str:
+           run=install_repair.run_logged, do_reboot=reboot, graphics_ok=updater_available) -> str:
   """Ejecuta la fase. Devuelve lo que hizo: 'ok', 'reboot', 'updater', 'skipped' o 'failed'."""
   current = read_version() if current is None else current
   if current == target:
@@ -160,7 +161,7 @@ def update(agnos_py: str, manifest: str, target: str, log, feedback,
       return "updater"
     log(f"AGNOS: el updater gráfico falló (rc={rc}); se pasa al flasheo sin interfaz")
   else:
-    log(f"AGNOS: este AGNOS ({current or '?'}) no tiene pyray: el updater gráfico no puede correr, flasheo sin interfaz")
+    log(f"AGNOS: este AGNOS ({current or '?'}) es demasiado antiguo para el updater gráfico: flasheo sin interfaz")
     feedback.close()
 
   # Sin interfaz: agnos.py descarga y flashea el otro slot hasta que verifica, y lo

@@ -11,27 +11,36 @@ function agnos_init {
 
   # set success flag for current boot slot
   sudo abctl --set_success
-
-  # TODO: do this without udev in AGNOS
-  # udev does this, but sometimes we startup faster
-  sudo chgrp gpu /dev/adsprpc-smd /dev/ion /dev/kgsl-3d0
-  sudo chmod 660 /dev/adsprpc-smd /dev/ion /dev/kgsl-3d0
 }
 
 function agnos_update {
   # Check if AGNOS update is required
-  if [ $(< /VERSION) != "$AGNOS_VERSION" ]; then
-    AGNOS_PY="$DIR/system/hardware/tici/agnos.py"
-    MANIFEST="$DIR/system/hardware/tici/agnos.json"
+  if [ "$(< /VERSION)" != "$AGNOS_VERSION" ]; then
+    AGNOS_PY="$DIR/openpilot/common/hardware/comma/agnos.py"
+    MANIFEST="$DIR/openpilot/system/hardware/comma/agnos.json"
+    # [ORBIT] El comma 3 (tici) lleva SU PROPIO manifiesto, agnos_tici.json. NO usar aqui el
+    # del 3X/4: incluye cargadores de arranque (xbl, abl...) que no son para el comma 3 y lo
+    # dejan inservible. Hasta la migracion a openpilot 1.0 ORBIT instalaba en el comma 3 el
+    # mismo AGNOS 18.4 que en el 3X (marcado EXPERIMENTAL); se cambio en enero de 2027 al
+    # recuperar sunnypilot el soporte del comma 3 con imagen propia. agnos.py ademas lo
+    # bloquea (load_manifest). Ver orbit/docs/MIGRACION_OPENPILOT_1_0.md.
+    if grep -q "comma tici" /sys/firmware/devicetree/base/model; then
+      TICI=1
+      MANIFEST="$DIR/openpilot/common/hardware/comma/agnos_tici.json"
+    fi
     # [ORBIT] Fase narrada en pantalla y con cortafuegos anti-bucle (orbit/agnos_update.py).
-    # Si el script no esta, se hace exactamente lo que hacia upstream.
+    # Si el script no esta, se hace exactamente lo que hace upstream.
     if [ -f "$DIR/orbit/agnos_update.py" ]; then
       python3 "$DIR/orbit/agnos_update.py" "$AGNOS_PY" "$MANIFEST" "$AGNOS_VERSION" || true
     else
-      if $AGNOS_PY --verify $MANIFEST; then
+      if "$AGNOS_PY" --verify "$MANIFEST"; then
         sudo reboot
       fi
-      $DIR/system/hardware/tici/updater $AGNOS_PY $MANIFEST
+      while true; do
+        "$DIR/openpilot/common/hardware/comma/updater" "$AGNOS_PY" "$MANIFEST"
+        # the updater doesn't run on the comma three's AGNOS 12
+        [ -n "$TICI" ] && "$AGNOS_PY" --swap "$MANIFEST" && sudo reboot
+      done
     fi
   else
     rm -f /data/orbit_agnos_attempts.json
@@ -50,7 +59,7 @@ function orbit_log {
 
 function launch {
   # Remove orphaned git lock if it exists on boot
-  [ -f "$DIR/.git/index.lock" ] && rm -f $DIR/.git/index.lock
+  [ -f "$DIR/.git/index.lock" ] && rm -f "$DIR/.git/index.lock"
 
   # Check to see if there's a valid overlay-based update available. Conditions
   # are as follows:
@@ -62,7 +71,7 @@ function launch {
   #    that completed successfully and synced to disk.
 
   if [ -f "${DIR}/.overlay_init" ]; then
-    find ${DIR}/.git -newer ${DIR}/.overlay_init | grep -q '.' 2> /dev/null
+    find "${DIR}/.git" -newer "${DIR}/.overlay_init" | grep -q '.' 2> /dev/null
     if [ $? -eq 0 ]; then
       echo "${DIR} has been modified, skipping overlay update installation"
     else
@@ -71,9 +80,11 @@ function launch {
           echo "Valid overlay update found, installing"
           LAUNCHER_LOCATION="${BASH_SOURCE[0]}"
 
-          mv $DIR /data/safe_staging/old_openpilot
-          mv "${STAGING_ROOT}/finalized" $DIR
-          cd $DIR
+          mv "$DIR" /data/safe_staging/old_openpilot
+          mv "${STAGING_ROOT}/finalized" "$DIR"
+          cd "$DIR"
+          # releases before the openpilot/ move can't swap AGNOS on newer AGNOS, use ours
+          [ ! -L system/hardware/tici/agnos.json ] && /data/safe_staging/old_openpilot/openpilot/common/hardware/comma/agnos.py --verify system/hardware/tici/agnos.json && sudo reboot
 
           echo "Restarting launch script ${LAUNCHER_LOCATION}"
           unset AGNOS_VERSION
@@ -87,8 +98,16 @@ function launch {
   fi
 
   # handle pythonpath
-  ln -sfn $(pwd) /data/pythonpath
+  ln -sfn "$(pwd)" /data/pythonpath
   export PYTHONPATH="$PWD"
+
+  # submodule package symlinks for PYTHONPATH imports on device.
+  # on PC these come from editable installs via pyproject.toml / uv.
+  ln -sfn msgq_repo/msgq msgq
+  ln -sfn opendbc_repo/opendbc opendbc
+  ln -sfn rednose_repo/rednose rednose
+  ln -sfn teleoprtc_repo/teleoprtc teleoprtc
+  ln -sfn tinygrad_repo/tinygrad tinygrad
 
   # [ORBIT] Baliza de arranque: durante 30 min emite por UDP/WiFi el estado del
   # dispositivo (fase, procesos, tmux, AGNOS) para verlo desde un PC cuando la
@@ -97,7 +116,9 @@ function launch {
     (python3 "$DIR/orbit/boot_beacon.py" >/dev/null 2>&1 &) || true
   fi
 
-  orbit_log "arranque comma 3X: commit $(git -C "$DIR" rev-parse --short HEAD 2>/dev/null) | AGNOS del dispositivo: $(cat /VERSION 2>/dev/null) | exigido: $AGNOS_VERSION"
+  # modelo real: el mismo script arranca comma 3, 3X y 4
+  ORBIT_MODELO="$(tr -d '\0' < /sys/firmware/devicetree/base/model 2>/dev/null)"
+  orbit_log "arranque ${ORBIT_MODELO:-dispositivo desconocido}: commit $(git -C "$DIR" rev-parse --short HEAD 2>/dev/null) | AGNOS del dispositivo: $(cat /VERSION 2>/dev/null) | exigido: $AGNOS_VERSION"
 
   # hardware specific init
   if [ -f /AGNOS ]; then
@@ -127,8 +148,8 @@ function launch {
   tmux capture-pane -pq -S-1000 > /tmp/launch_log
 
   # start manager
-  cd system/manager
-  if [ ! -f $DIR/prebuilt ]; then
+  cd openpilot/system/manager
+  if [ ! -f "$DIR/prebuilt" ]; then
     orbit_log "build.py: inicio"
     ./build.py
     orbit_log "build.py: terminado rc=$?"

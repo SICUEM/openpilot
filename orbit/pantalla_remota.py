@@ -18,7 +18,7 @@ import queue
 import threading
 import time
 
-import cereal.messaging as messaging
+import openpilot.cereal.messaging as messaging
 from openpilot.common.swaglog import cloudlog
 from openpilot.orbit.command_spec import ahora_epoch_ms
 from openpilot.orbit.mando_local import remoto_apagado
@@ -133,7 +133,7 @@ def validar_entrada(payload, token: str) -> dict | None:
 
 
 def _tipo_hw() -> str:
-  from openpilot.system.hardware import HARDWARE
+  from openpilot.common.hardware import HARDWARE
   return HARDWARE.get_device_type()
 
 

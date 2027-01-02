@@ -5,8 +5,9 @@ import secrets
 import threading
 import jwt
 import paho.mqtt.client as mqtt
-import cereal.messaging as messaging
-from cereal.services import SERVICE_LIST
+import openpilot.cereal.messaging as messaging
+from openpilot.cereal.services import SERVICE_LIST
+from openpilot.orbit.compat_cereal import payload_v1, servicio_cereal
 from openpilot.common.api import get_key_pair
 from openpilot.common.params import Params
 from openpilot.orbit import config_broker
@@ -282,8 +283,8 @@ class MQTTEnvioGeneral:
     # Solo suscribir a canales que sean servicios cereal reales en este build
     # ('navInstruction' ya no existe en el sunnypilot nuevo). Evita el KeyError
     # del SubMaster y el acceso posterior self.sm[canal].
-    self.enabled_items = [item for item in enabled if item["canal"] in SERVICE_LIST]
-    dropped = [item["canal"] for item in enabled if item["canal"] not in SERVICE_LIST]
+    self.enabled_items = [item for item in enabled if servicio_cereal(item["canal"]) in SERVICE_LIST]
+    dropped = [item["canal"] for item in enabled if servicio_cereal(item["canal"]) not in SERVICE_LIST]
     if dropped:
       print(f"[Bemposta] canales sin servicio cereal, ignorados: {dropped}")
     # Respetar los toggles de UI del panel de canales ORBIT (param f"{canal}_toggle"). Su
@@ -314,7 +315,7 @@ class MQTTEnvioGeneral:
     # desaparece porque se apague su homonimo v1, y `vehicle` no depende de que
     # `carState_toggle` este puesto. Se filtra por SERVICE_LIST porque no todos los
     # servicios existen en todos los builds de sunnypilot.
-    v2 = [s for s in tel2.SERVICIOS if s in SERVICE_LIST]
+    v2 = [s for s in tel2.SERVICIOS if servicio_cereal(s) in SERVICE_LIST]
     self.servicios_v2 = v2
     vistos = set()
     self.lista_suscripciones = [
@@ -347,7 +348,7 @@ class MQTTEnvioGeneral:
     # viven en selfdrived). Si el usuario desactiva todos los canales desde el
     # panel, mantenemos un SubMaster minimo con carState: no se publica como
     # canal (enabled_items sigue vacio) pero alimenta el heartbeat de presencia.
-    self.sm = messaging.SubMaster(self.lista_suscripciones or ["carState"])
+    self.sm = messaging.SubMaster([servicio_cereal(s) for s in self.lista_suscripciones] or ["carState"])
     # El SubMaster NUEVO cuenta sus recv_frame desde 0. Con los del anterior guardados,
     # ningun canal v1 volvia a publicar hasta que el contador nuevo alcanzara al viejo:
     # tocar un toggle de canal (el de privacidad escribe gpsLocation_toggle) callaba todo
@@ -1380,10 +1381,11 @@ class MQTTEnvioGeneral:
         # SubMaster tiene recv_frame=0 y un mensaje TODO A CERO por servicio, y publicarlo
         # machacaba en el backend la ultima posicion buena con (0,0) y la calibracion con
         # "uncalibrated" en cada arranque (en un 3X gpsLocationExternal no llega jamas).
-        frame = self.sm.recv_frame.get(nombre, 0)
-        if self.sm.seen.get(nombre) and frame > self._v1_frame.get(nombre, -1):
+        servicio = servicio_cereal(nombre)
+        frame = self.sm.recv_frame.get(servicio, 0)
+        if self.sm.seen.get(servicio) and frame > self._v1_frame.get(nombre, -1):
           self._v1_frame[nombre] = frame
-          datos = self.sm[nombre].to_dict()
+          datos = payload_v1(nombre, self.sm[servicio].to_dict())
           datos_filtrados = self.enviar_datos_importantes(nombre, datos)
           if datos_filtrados:
             # Verificar conexión nuevamente antes de cada publicación
@@ -1579,9 +1581,9 @@ class MQTTEnvioGeneral:
     fuentes = {}
     for nombre in self.servicios_v2:
       try:
-        if not self.sm.alive.get(nombre, False):
+        if not self.sm.alive.get(servicio_cereal(nombre), False):
           continue
-        fuentes[nombre] = self.sm[nombre]
+        fuentes[nombre] = self.sm[servicio_cereal(nombre)]
       except Exception:
         continue
     if self._privacidad_silenciada():

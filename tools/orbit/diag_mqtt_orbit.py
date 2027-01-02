@@ -116,7 +116,7 @@ def main() -> int:
   print("\n6) LOGS [Bemposta] (ultimas lineas del swaglog)")
   logdirs = []
   try:
-    from openpilot.system.hardware.hw import Paths
+    from openpilot.common.hardware.hw import Paths
     logdirs.append(Paths.swaglog_root())
   except Exception:
     pass

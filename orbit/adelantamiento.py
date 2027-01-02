@@ -7,7 +7,7 @@ Sus params historicos `adelantamiento_vel_diff` / `adelantamiento_distancia` se
 retiraron de common/params_keys.h: si C2 reutiliza esta logica, debe leer los
 params `overtake_*` que ya escribe orbit/mqtt_comandos.py (_apply_overtake).
 """
-from cereal import log
+from openpilot.cereal import log
 from openpilot.common.params import Params
 
 LaneChangeDirection = log.LaneChangeDirection
@@ -37,7 +37,7 @@ def should_start_overtake(carstate, radarstate):
 
   # 🚘 Lead válido
   lead = radarstate.leads[0] if len(radarstate.leads) > 0 else None
-  if lead is None or not lead.status:
+  if lead is None or not lead.present:
     return False
 
   # 🧠 Datos relevantes

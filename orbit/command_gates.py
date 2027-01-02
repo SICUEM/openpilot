@@ -29,10 +29,10 @@ GATE_SERVICES_BASE = ("carState", "selfdriveState", "carControl", "carParams", "
 
 # DESVIACION DELIBERADA de la lista literal de la seccion 4.2, y verificada en el arbol:
 # esa lista de cinco servicios NO contiene las fuentes que la propia tabla de gates de la
-# misma seccion declara. `CALIBRATED` dice "fuente: liveCalibration" y `DRIVER_PRESENT`
+# misma seccion declara. `CALIBRATED` dice "fuente: liveCalibration" (extrinsicsCalibration desde openpilot 1.0) y `DRIVER_PRESENT`
 # dice "driverMonitoringState.faceDetected". Sin estos dos servicios ambos gates serian
 # constantes -- y un gate constante en verde es peor que no tenerlo. Se anaden.
-GATE_SERVICES_EXTRA = ("liveCalibration", "driverMonitoringState")
+GATE_SERVICES_EXTRA = ("extrinsicsCalibration", "driverMonitoringState")
 
 GATE_SERVICES = GATE_SERVICES_BASE + GATE_SERVICES_EXTRA
 
@@ -103,7 +103,7 @@ class GateMonitor:
     """
     if self._sm is None:
       try:
-        from cereal import messaging
+        from openpilot.cereal import messaging
         self._sm = messaging.SubMaster(list(self._servicios))
       except Exception:
         self._sm = None
@@ -234,10 +234,10 @@ class GateMonitor:
           mask |= Gate.DRIVER_PRESENT
 
       # --- CALIBRATED
-      if self._vivo("liveCalibration"):
+      if self._vivo("extrinsicsCalibration"):
         try:
-          from cereal import log
-          if self._campo("liveCalibration", "calStatus") == log.LiveCalibrationData.Status.calibrated:
+          from openpilot.cereal import log
+          if self._campo("extrinsicsCalibration", "calStatus") == log.ExtrinsicsCalibration.Status.calibrated:
             mask |= Gate.CALIBRATED
         except Exception:
           pass

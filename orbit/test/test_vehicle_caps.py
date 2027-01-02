@@ -45,7 +45,7 @@ def test_vehicle_exacto_con_carparams():
 
 
 def test_steer_type_raro_es_unknown_y_enum_capnp():
-  from cereal import car
+  from opendbc.car.structs import car
   gm = GateMonitor(sm=_SubMaster({"carParams": _car_params(steerControlType="raro")}))
   gm.update(0)
   assert gm.vehicle["steer_type"] == "unknown"

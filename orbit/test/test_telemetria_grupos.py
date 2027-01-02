@@ -98,7 +98,7 @@ def test_todo_canal_v1_pertenece_a_un_grupo():
 
 
 def test_todos_los_params_estan_registrados():
-  with open(os.path.join(BASEDIR, "common", "params_keys.h")) as f:
+  with open(os.path.join(BASEDIR, "openpilot", "common", "params_keys.h")) as f:
     cabecera = f.read()
   for x in g.GRUPOS:
     for k in g.params_de(x):

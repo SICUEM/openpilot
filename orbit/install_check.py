@@ -36,7 +36,6 @@ _SUBMODULE_SENTINELS = {
   "panda/python/__init__.py": "panda",
   "rednose_repo/rednose/__init__.py": "rednose_repo",
   "tinygrad_repo/tinygrad/__init__.py": "tinygrad_repo",
-  "cereal/car.capnp": "cereal",
 }
 
 _LFS_POINTER_PREFIX = b"version https://git-lfs"
@@ -54,19 +53,19 @@ _LFS_POINTER_MAX_SIZE = 1024
 # desde el arranque, antes de que exista UI alguna.
 _LFS_GLOBS = (
   # Modelos: sin ellos modeld no arranca ("openpilot unavailable").
-  "selfdrive/modeld/models/*.onnx",
-  "selfdrive/modeld/models/*.pkl",
-  "selfdrive/modeld/models/*.chunk*",
-  "selfdrive/monitoring/assets/*.onnx",
+  "openpilot/selfdrive/modeld/models/*.onnx",
+  "openpilot/selfdrive/modeld/models/*.pkl",
+  "openpilot/selfdrive/modeld/models/*.chunk*",
+  "openpilot/selfdrive/monitoring/assets/*.onnx",
   # Assets de la UI: sin ellos no hay pantalla.
-  "selfdrive/assets/fonts/*.ttf",
-  "selfdrive/assets/fonts/*.otf",
-  "selfdrive/assets/*.png",
-  "selfdrive/assets/**/*.png",
-  "selfdrive/assets/sounds/*.wav",
+  "openpilot/selfdrive/assets/fonts/*.ttf",
+  "openpilot/selfdrive/assets/fonts/*.otf",
+  "openpilot/selfdrive/assets/*.png",
+  "openpilot/selfdrive/assets/**/*.png",
+  "openpilot/selfdrive/assets/sounds/*.wav",
   # Binario del actualizador de AGNOS, que launch_chffrplus.sh ejecuta en
   # agnos_init cuando la version del dispositivo no coincide con la de la rama.
-  "system/hardware/tici/updater",
+  "openpilot/common/hardware/comma/updater",
 )
 
 # Ficheros LFS que el comma NO usa y que por tanto ni se descargan ni cuentan
@@ -74,7 +73,7 @@ _LFS_GLOBS = (
 # banco (USBGPU) y suman 310 MB de los 437 MB totales de LFS. install_repair
 # los excluye del `git lfs pull` con el mismo patron.
 LFS_IGNORE_GLOBS = (
-  "selfdrive/modeld/models/big_*",
+  "openpilot/selfdrive/modeld/models/big_*",
 )
 
 

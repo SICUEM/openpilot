@@ -22,7 +22,8 @@ import time
 
 import pytest
 
-from cereal import messaging
+from openpilot.cereal import messaging
+from openpilot.orbit.compat_cereal import ruta_cereal, servicio_cereal
 from openpilot.orbit import telemetria_v1 as tel
 from openpilot.orbit.telemetria_v1 import (CANALES, EVENTOS_CODIGO, MotorTelemetria, PERFIL_AHORRO, PERFIL_DIAG,
                                            PERFIL_NORMAL, codigo_evento, descriptor_backend, extraer,
@@ -72,18 +73,18 @@ def test_todas_las_rutas_del_descriptor_existen_en_el_cereal_de_este_build():
       if servicio == "gps":
         servicio = "gpsLocationExternal"         # alias interno del canal pos
       try:
-        obj = lector(servicio, 1) if servicio == "pandaStates" else lector(servicio)
+        obj = lector(servicio, 1) if servicio == "pandaStates" else lector(servicio_cereal(servicio))
       except Exception as e:                     # pragma: no cover
         huerfanos.append(f"{canal.nombre}.{campo.nombre}: servicio {servicio} no construible ({e})")
         continue
-      if tel._leer(obj, campo.origen) is None:
+      if tel._leer(obj, ruta_cereal(campo.fuente, campo.origen)) is None:
         huerfanos.append(f"{canal.nombre}.{campo.nombre} -> {servicio}.{campo.origen}")
   assert not huerfanos, "rutas del descriptor que no existen en este cereal: " + ", ".join(huerfanos)
 
 
 def test_los_servicios_del_descriptor_son_servicios_cereal_reales():
-  from cereal.services import SERVICE_LIST
-  assert set(tel.SERVICIOS) <= set(SERVICE_LIST)
+  from openpilot.cereal.services import SERVICE_LIST
+  assert {servicio_cereal(s) for s in tel.SERVICIOS} <= set(SERVICE_LIST)
 
 
 def test_el_tipo_del_defecto_declarado_concuerda_con_el_tipo_del_campo():
@@ -131,7 +132,7 @@ def test_el_topic_lleva_dongle_y_canal_y_ninguno_va_en_el_payload():
 def test_el_codigo_de_evento_no_depende_del_ORDINAL_del_enum_de_cereal():
   """La tabla es el contrato. Si alguien la generase del enum, insertar un evento en medio
   en un rebase renumeraria todo lo que va detras y los historicos quedarian mal etiquetados."""
-  from cereal import log
+  from openpilot.cereal import log
   ordinales = {n: i for i, n in enumerate(log.OnroadEvent.EventName.schema.enumerants)}
   # 'canError' es el primero del enum (ordinal 0) y su codigo ORBIT es 1: si alguien
   # sustituye la tabla por el ordinal, este assert cae.
@@ -154,7 +155,7 @@ def test_un_evento_que_este_firmware_no_conoce_sale_con_codigo_0_y_su_nombre():
 
 
 def test_los_eventos_de_cereal_que_faltan_en_la_tabla_se_publican_igual():
-  from cereal import log, custom
+  from openpilot.cereal import log, custom
   base = set(log.OnroadEvent.EventName.schema.enumerants)
   sp = set(custom.OnroadEventSP.EventName.schema.enumerants)
   faltan = (base | sp) - set(EVENTOS_CODIGO)
@@ -216,7 +217,7 @@ def test_un_float_no_finito_viaja_como_null_explicito_no_como_campo_ausente():
 def test_una_fuente_que_no_esta_viva_OMITE_sus_campos_no_los_manda_a_cero():
   motor = MotorTelemetria(PERFIL_DIAG)
   # perception con radarState pero SIN drivingModelData: las lineas de carril no aparecen.
-  fuentes = fuentes_minimas(radarState=lector("radarState", **{"leadOne.status": True, "leadOne.dRel": 30.0}))
+  fuentes = fuentes_minimas(radarState=lector("radarState", **{"leadOne.present": True, "leadOne.dRel": 30.0}))
   d = solo_datos(motor.tick(10.0, fuentes, ts_ms=1))["perception"]
   assert d["lead_dist_m"] == 30.0
   assert "lane_left_m" not in d and "lane_left_prob" not in d
@@ -519,7 +520,8 @@ def test_las_claves_de_la_lista_blanca_v1_existen_en_el_capnp_de_este_build():
     # pycapnp omite del dict los campos de puntero (structs y listas anidadas) que siguen
     # a nulo, asi que un mensaje vacio no tiene ni 'cruiseState' ni 'leadOne' ni
     # 'laneLineMeta' y el test daria por inexistentes justo las claves anidadas.
-    campos = set(lector(nombre).schema.fieldnames)
+    # canales.json conserva el nombre del contrato; cereal 1.0 renombro el servicio.
+    campos = set(lector(servicio_cereal(nombre)).schema.fieldnames)
     for k in c["keys_importantes"]:
       if k not in campos:
         malas.append(f"{nombre}.{k}")
@@ -565,7 +567,7 @@ def test_onroadEventsSP_es_un_struct_con_lista_dentro_y_sus_eventos_SI_se_public
   """`onroadEvents` es List(OnroadEvent) y `onroadEventsSP` es un struct con `events`
   dentro. Iterar el struct como lista lanza TypeError, y en un bucle defensivo eso
   significa que los ~26 eventos de sunnypilot no salen NUNCA sin que nadie se entere."""
-  from cereal import messaging as m
+  from openpilot.cereal import messaging as m
   assert tel.FUENTES_EVENTO["onroadEvents"] == ""
   assert tel.FUENTES_EVENTO["onroadEventsSP"] == "events"
   # La forma declarada tiene que ser la del capnp de este build.
@@ -1011,7 +1013,7 @@ def test_el_grupo_deprecated_NO_entra_en_la_lista_blanca_v1():
   for canal, claves in _lista_blanca_v1().items():
     assert "deprecated" not in claves, f"{canal} publica el grupo deprecated entero"
   raiz = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-  with open(os.path.join(raiz, "selfdrive", "controls", "controlsd.py")) as f:
+  with open(os.path.join(raiz, "openpilot", "selfdrive", "controls", "controlsd.py")) as f:
     fuente = f.read()
   assert "cs.deprecated" not in fuente, \
     "controlsd ya rellena controlsState.deprecated: revisa la decision de canales.json"

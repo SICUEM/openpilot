@@ -24,7 +24,7 @@ import queue
 
 import pytest
 
-from cereal import custom
+from openpilot.cereal import custom
 from openpilot.orbit.command_gates import GateMonitor
 from openpilot.orbit.command_router import CLOCK_SKEW_MAX_MS, CommandRouter
 from openpilot.orbit.command_spec import (COMMANDS, GATE_CEREAL_NAMES, MODE_CEREAL_NAMES, PHASES, Gate, Mode,
@@ -671,7 +671,7 @@ class _SubMasterFalso:
 
 def _sm_completo(**cambios):
   from types import SimpleNamespace
-  from cereal import log
+  from openpilot.cereal import log
   datos = {
     "carState": SimpleNamespace(vEgo=25.0, standstill=False, gasPressed=False, brakePressed=False,
                                 steeringPressed=False, seatbeltUnlatched=False, doorOpen=False),
@@ -679,7 +679,7 @@ def _sm_completo(**cambios):
     "carControl": SimpleNamespace(latActive=True, longActive=True),
     "carParams": SimpleNamespace(dashcamOnly=False, passive=False, brand="ford"),
     "deviceState": SimpleNamespace(started=True),
-    "liveCalibration": SimpleNamespace(calStatus=log.LiveCalibrationData.Status.calibrated),
+    "extrinsicsCalibration": SimpleNamespace(calStatus=log.ExtrinsicsCalibration.Status.calibrated),
     "driverMonitoringState": SimpleNamespace(visionPolicyState=SimpleNamespace(faceDetected=True)),
   }
   for servicio, campos in cambios.items():

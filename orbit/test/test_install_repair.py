@@ -44,21 +44,21 @@ def test_inspect_healthy_tree_reports_nothing(tmp_path):
 
 
 def test_inspect_reports_pointer_and_missing_submodule(tmp_path):
-  base = make_tree(tmp_path, pointers=["selfdrive/assets/fonts/Inter-Regular.png"], drop_sentinels=["panda"])
+  base = make_tree(tmp_path, pointers=["openpilot/selfdrive/assets/fonts/Inter-Regular.png"], drop_sentinels=["panda"])
   st = install_check.inspect_install(base)
   assert st.missing_submodules == ["panda"]
-  assert st.lfs_pointers == ["selfdrive/assets/fonts/Inter-Regular.png"]
+  assert st.lfs_pointers == ["openpilot/selfdrive/assets/fonts/Inter-Regular.png"]
   problems = install_check.run_install_check(base)
   assert len(problems) == 2
 
 
 def test_usbgpu_only_models_are_not_an_install_problem(tmp_path):
-  base = make_tree(tmp_path, pointers=["selfdrive/modeld/models/big_driving_vision.onnx",
-                                       "selfdrive/modeld/models/big_driving_on_policy.onnx"])
+  base = make_tree(tmp_path, pointers=["openpilot/selfdrive/modeld/models/big_driving_supercombo.onnx",
+                                       "openpilot/selfdrive/modeld/models/big_driving_warp.onnx"])
   assert install_check.inspect_install(base).lfs_pointers == []
   # ...pero el modelo que SI usa el comma sigue contando
-  base = make_tree(tmp_path, pointers=["selfdrive/modeld/models/driving_vision.onnx"])
-  assert install_check.inspect_install(base).lfs_pointers == ["selfdrive/modeld/models/driving_vision.onnx"]
+  base = make_tree(tmp_path, pointers=["openpilot/selfdrive/modeld/models/driving_supercombo.onnx"])
+  assert install_check.inspect_install(base).lfs_pointers == ["openpilot/selfdrive/modeld/models/driving_supercombo.onnx"]
 
 
 # --- utilidades --------------------------------------------------------------
@@ -236,7 +236,7 @@ def test_repair_only_touches_what_is_broken(tmp_path, monkeypatch):
   assert ir.repair(base, log=lambda _m: None, feedback=fb) == []
   assert done == []
 
-  base = make_tree(tmp_path / "lfs", pointers=["selfdrive/assets/fonts/Inter-Regular.png"])
+  base = make_tree(tmp_path / "lfs", pointers=["openpilot/selfdrive/assets/fonts/Inter-Regular.png"])
   remaining = ir.repair(base, log=lambda _m: None, feedback=fb)
   assert done == ["lfs"] and len(remaining) == 1  # el fake no arregla nada: queda pendiente y se informa
 

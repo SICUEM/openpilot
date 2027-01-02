@@ -15,7 +15,7 @@ from pathlib import Path
 
 from openpilot.common.basedir import BASEDIR
 
-SELFDRIVED = Path(BASEDIR) / "selfdrive" / "selfdrived" / "selfdrived.py"
+SELFDRIVED = Path(BASEDIR) / "openpilot" / "selfdrive" / "selfdrived" / "selfdrived.py"
 
 
 def _prohibido(nombre: str) -> bool:

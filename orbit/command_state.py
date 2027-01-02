@@ -299,7 +299,7 @@ class CommandStateService:
   def _ensure_pm(self):
     if self._pm is None:
       try:
-        from cereal import messaging
+        from openpilot.cereal import messaging
         self._pm = messaging.PubMaster([SERVICIO])
       except Exception:
         self._pm = None
@@ -316,7 +316,7 @@ class CommandStateService:
 
   def build_message(self):
     """Construye el mensaje cereal a partir del store y del GateMonitor."""
-    from cereal import messaging
+    from openpilot.cereal import messaging
     snap = self._store.snapshot()
     msg = messaging.new_message(SERVICIO)
     msg.valid = True

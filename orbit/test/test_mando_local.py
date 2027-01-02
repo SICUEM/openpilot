@@ -2,7 +2,6 @@
 
 Los caminos MQTT 4-7 y los caps de MQTTComandos van en test_remote_off.py.
 """
-import ast
 import json
 import re
 from pathlib import Path
@@ -244,13 +243,12 @@ CLAVES_BLOQUEADAS = {"OrbitRemoteOff", "OrbitRemoteLog", "OrbitPrivacyMute", "Or
                      "OrbitBenchExpiry", "OrbitSteerModeLocal", "SteerTorqueMode"}
 
 
-def test_sunnylinkd_bloquea_las_claves_de_orbit():
-  arbol = ast.parse((RAIZ / "sunnypilot/sunnylink/athena/sunnylinkd.py").read_text(encoding="utf-8"))
-  bloqueados = None
-  for nodo in ast.walk(arbol):
-    if isinstance(nodo, ast.Assign) and any(getattr(t, "id", "") == "BLOCKED_PARAMS" for t in nodo.targets):
-      bloqueados = ast.literal_eval(nodo.value)
-  assert bloqueados is not None and CLAVES_BLOQUEADAS <= bloqueados
+def test_sunnylink_y_bluetooth_bloquean_las_claves_de_orbit():
+  """openpilot 1.0 comparte la lista entre sunnylink y el canal Bluetooth nuevo."""
+  from openpilot.sunnypilot.sunnylink.athena import params_guard, sunnylinkd
+  from openpilot.sunnypilot.system.ble import rpc
+  assert CLAVES_BLOQUEADAS <= params_guard.BLOCKED_PARAMS
+  assert sunnylinkd.BLOCKED_PARAMS is rpc.BLOCKED_PARAMS is params_guard.BLOCKED_PARAMS
 
 
 def test_sunnylinkd_saveparams_no_toca_el_interruptor(monkeypatch):

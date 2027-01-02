@@ -50,7 +50,7 @@ except ImportError:  # ejecutado como script suelto, sin el PYTHONPATH del repo
   import install_check  # type: ignore[no-redef]
 
 LOG_PATH = "/tmp/orbit_install_repair.log"
-DEFAULT_LFS_URL = "https://gitlab.com/sunnypilot/public/sunnypilot-new-lfs.git/info/lfs"
+DEFAULT_LFS_URL = "https://huggingface.co/sunnypilot/sunnypilot-lfs.git/info/lfs"
 
 # Presupuestos de tiempo (segundos). La suma cabe en el `timeout` externo de
 # launch_chffrplus.sh, que es la última red de seguridad.
@@ -262,8 +262,15 @@ def git_lfs_available(basedir: str) -> bool:
 
 # --- reparación --------------------------------------------------------------
 
+def lfs_client(basedir: str) -> str | None:
+  """Cliente LFS del propio repo (openpilot 1.0), el mismo que usa updated.py. None si no esta."""
+  client = os.path.join(basedir, "tools", "lfs.sh")
+  return client if os.path.isfile(client) else None
+
+
 def repair_lfs(basedir: str, log: Callable[[str], None], feedback: Feedback) -> None:
-  if not git_lfs_available(basedir):
+  client = lfs_client(basedir)
+  if client is None and not git_lfs_available(basedir):
     log("git-lfs no está disponible en el dispositivo: no se pueden descargar los ficheros que faltan")
     return
 
@@ -271,9 +278,11 @@ def repair_lfs(basedir: str, log: Callable[[str], None], feedback: Feedback) -> 
   if not wait_for_network(url, NETWORK_WAIT_S, feedback, log):
     return
 
-  # Filtros LFS en el .git/config de ESTE clon (sin tocar el ~/.gitconfig del
-  # sistema ni instalar hooks), para que tras el pull git vea el árbol limpio.
-  run_logged(["git", "lfs", "install", "--local", "--skip-repo"], cwd=basedir, timeout=LFS_INSTALL_TIMEOUT_S, log=log)
+  if client is None:
+    # Filtros LFS en el .git/config de ESTE clon (sin tocar el ~/.gitconfig del
+    # sistema ni instalar hooks), para que tras el pull git vea el árbol limpio.
+    # El cliente del repo ya lo hace por su cuenta.
+    run_logged(["git", "lfs", "install", "--local", "--skip-repo"], cwd=basedir, timeout=LFS_INSTALL_TIMEOUT_S, log=log)
 
   excludes = ",".join(install_check.LFS_IGNORE_GLOBS)
   log(f"descargando objetos git-lfs desde {url} (excluidos: {excludes})")
@@ -287,7 +296,8 @@ def repair_lfs(basedir: str, log: Callable[[str], None], feedback: Feedback) -> 
       log(line)
 
   env = {**os.environ, "GIT_LFS_FORCE_PROGRESS": "1"}
-  rc = run_logged(["git", "lfs", "pull", f"--exclude={excludes}"], cwd=basedir, timeout=LFS_PULL_TIMEOUT_S,
+  cmd = [client, "pull"] if client is not None else ["git", "lfs", "pull"]
+  rc = run_logged([*cmd, f"--exclude={excludes}"], cwd=basedir, timeout=LFS_PULL_TIMEOUT_S,
                   log=log, on_line=on_line, env=env)
   log("git lfs pull: OK" if rc == 0 else f"git lfs pull: FALLO (rc={rc})")
 
@@ -327,7 +337,7 @@ def repair(basedir: str, log: Callable[[str], None], feedback: Feedback) -> list
     log("la instalación SIGUE INCOMPLETA:")
     for problem in remaining:
       log("  " + problem)
-    log("arreglo manual por SSH:  cd /data/openpilot && git lfs pull && git submodule update --init --recursive && sudo reboot")
+    log("arreglo manual por SSH:  cd /data/openpilot && tools/lfs.sh pull && git submodule update --init --recursive && sudo reboot")
   else:
     log("instalación REPARADA; sigue el arranque normal")
   return remaining
